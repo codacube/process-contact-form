@@ -1,0 +1,32 @@
+# Go build and test artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+/bin/
+/build/
+/dist/
+coverage.out
+*.coverprofile
+__debug_bin*
+
+# Environment and secrets
+.env*
+!.env.example
+
+# Logs
+*.log
+
+# Editor directories and files
+.vscode
+.idea/
+*.swp
+*.swo
+*~
+
+# Operating system files
+.DS_Store
+Thumbs.db
