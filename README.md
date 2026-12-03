@@ -20,7 +20,7 @@ A Go HTTP service that receives website contact submissions, validates and verif
 - A Google Workspace domain-wide delegation setup
 - A Cloudflare Turnstile widget
 
-See [_NOTES/GOOGLE_SETUP.md](_NOTES/GOOGLE_SETUP.md) for Google and Workspace setup and [_NOTES/Cloudflare.md](_NOTES/Cloudflare.md) for Turnstile and proxy configuration.
+See [\_NOTES/Google.md](_NOTES/Google.md) for Google and Workspace setup and [\_NOTES/Cloudflare.md](_NOTES/Cloudflare.md) for Turnstile and proxy configuration.
 
 ## Configuration
 
@@ -83,14 +83,14 @@ The handler also accepts `OPTIONS /contact` and returns `204 No Content`. Other 
 
 Common errors:
 
-| Status | Meaning                            |
-| ------ | ---------------------------------- |
+| Status | Meaning                                          |
+| ------ | ------------------------------------------------ |
 | `400`  | Invalid JSON, contact fields, or Turnstile token |
-| `403`  | Missing or incorrect proxy secret  |
-| `413`  | Request body exceeds 64 KiB        |
-| `429`  | Email rate limit exceeded          |
-| `500`  | Gmail delivery failed              |
-| `503`  | Turnstile verification unavailable |
+| `403`  | Missing or incorrect proxy secret                |
+| `413`  | Request body exceeds 64 KiB                      |
+| `429`  | Email rate limit exceeded                        |
+| `500`  | Gmail delivery failed                            |
+| `503`  | Turnstile verification unavailable               |
 
 ## Run locally
 
