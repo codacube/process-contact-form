@@ -23,7 +23,7 @@ A Go HTTP service that receives website contact submissions, validates and verif
 - A Google Workspace domain-wide delegation setup
 - A Cloudflare Turnstile widget
 
-See [\_NOTES/Google.md](\_NOTES/Google.md) for Google and Workspace setup, [\_NOTES/Google_Sheets.md](_NOTES/Google_Sheets.md) for Google Sheets bootstrap and authorization design, and [\_NOTES/Cloudflare.md](_NOTES/Cloudflare.md) for Turnstile and proxy configuration.
+See [\_NOTES/Google.md](_NOTES/Google.md) for Google and Workspace setup, [\_NOTES/Google_Sheets.md](_NOTES/Google_Sheets.md) for Google Sheets bootstrap and authorization design, and [\_NOTES/Cloudflare.md](_NOTES/Cloudflare.md) for Turnstile and proxy configuration.
 
 ## Configuration
 
@@ -107,7 +107,7 @@ Authenticate Google Application Default Credentials (required locally for keyles
 gcloud auth application-default login
 ```
 
-_(If `gcloud` is not installed yet or you are on Ubuntu/WSL without auto-browser launch, see [\_NOTES/Google.md](\_NOTES/Google.md#step-5-test--verify-locally).)_
+_(If `gcloud` is not installed yet or you are on Ubuntu/WSL without auto-browser launch, see [\_NOTES/Google.md](_NOTES/Google.md#step-5-test--verify-locally).)_
 
 ### Option A: Run from terminal
 
@@ -133,7 +133,7 @@ The same executable can initialize the Google Sheet:
 ./bin/contact-api -init-sheet
 ```
 
-To initialize the Google Sheet with header columns once (requires only `WORKSPACE_EMAIL` and `SERVICE_ACCOUNT_EMAIL`, plus `sheets.googleapis.com` and the `drive.file` DWD scope — see [google_sheets.md](google_sheets.md)):
+To initialize the Google Sheet with header columns once (requires only `WORKSPACE_EMAIL` and `SERVICE_ACCOUNT_EMAIL`, plus `sheets.googleapis.com` and the `drive.file` DWD scope — see [\_NOTES/Google_Sheets.md](_NOTES/Google_Sheets.md)):
 
 ```bash
 go run . -init-sheet

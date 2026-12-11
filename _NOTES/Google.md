@@ -45,7 +45,7 @@ gcloud services enable \
 
 - **`iamcredentials.googleapis.com`**: Allows keyless token minting via service account impersonation.
 - **`gmail.googleapis.com`**: Required to send emails through Gmail.
-- **`sheets.googleapis.com`**: Required for Google Sheets initialization/recording (see [google_sheets.md](google_sheets.md)).
+- **`sheets.googleapis.com`**: Required for Google Sheets initialization/recording (see [Google_Sheets.md](Google_Sheets.md)).
 - **`run.googleapis.com`**: Required to deploy and run the container on Cloud Run.
 
 ---
@@ -132,7 +132,7 @@ Authorize the service account to access your Google Workspace mailbox:
      ```text
      https://www.googleapis.com/auth/gmail.send,https://www.googleapis.com/auth/drive.file
      ```
-     *(If you only want Gmail delivery and not Google Sheets, omit `https://www.googleapis.com/auth/drive.file`. See [google_sheets.md](google_sheets.md) for why `drive.file` is used.)*
+     _(If you only want Gmail delivery and not Google Sheets, omit `https://www.googleapis.com/auth/drive.file`. See [Google_Sheets.md](Google_Sheets.md) for why `drive.file` is used.)_
 6. Click **Authorize**.
 
 > [!NOTE]
@@ -148,7 +148,7 @@ Authorize the service account to access your Google Workspace mailbox:
    gcloud auth application-default login
    ```
 
-   *(If you are on WSL or a headless terminal where a browser cannot open automatically, add `--no-browser`. Note that `gcloud auth login` only signs in the CLI—the Go SDK requires **ADC** (`~/.config/gcloud/application_default_credentials.json`) locally so IAM Credentials API can verify your `roles/iam.serviceAccountTokenCreator` permission. On Cloud Run, the built-in metadata server supplies ADC automatically.)*
+   _(If you are on WSL or a headless terminal where a browser cannot open automatically, add `--no-browser`. Note that `gcloud auth login` only signs in the CLI—the Go SDK requires **ADC** (`~/.config/gcloud/application_default_credentials.json`) locally so IAM Credentials API can verify your `roles/iam.serviceAccountTokenCreator` permission. On Cloud Run, the built-in metadata server supplies ADC automatically.)_
 
 2. Set the required environment variables:
 
