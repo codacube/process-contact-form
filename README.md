@@ -10,28 +10,33 @@ A Go HTTP service that receives website contact submissions, validates and verif
 - Shared `X-Proxy-Secret` header protection
 - Two submissions per email address per 10-minute window
 - Gmail API delivery with keyless service-account impersonation
+- Google Sheets submission recording (best-effort after email delivery, with alert email on failure)
+- One-time `-init-sheet` CLI bootstrap to create a Google Sheet with contact headers
 - JSON structured logs
 
 ## Requirements
 
-- Go 1.27 or newer
+- Go 1.27 or newer (if debugging in VS Code, use a Delve version compatible with Go 1.27+, e.g. `go install github.com/go-delve/delve/cmd/dlv@latest`)
+- Google Cloud CLI (`gcloud`) for local Application Default Credentials (ADC)
 - A Google Cloud project
 - A Google Workspace mailbox
 - A Google Workspace domain-wide delegation setup
 - A Cloudflare Turnstile widget
 
-See [\_NOTES/Google.md](_NOTES/Google.md) for Google and Workspace setup and [\_NOTES/Cloudflare.md](_NOTES/Cloudflare.md) for Turnstile and proxy configuration.
+See [\_NOTES/Google.md](\_NOTES/Google.md) for Google and Workspace setup, [\_NOTES/Google_Sheets.md](_NOTES/Google_Sheets.md) for Google Sheets bootstrap and authorization design, and [\_NOTES/Cloudflare.md](_NOTES/Cloudflare.md) for Turnstile and proxy configuration.
 
 ## Configuration
 
-| Variable                | Required | Description                                                                                      |
-| ----------------------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `PORT`                  | No       | HTTP listen port. Defaults to `8080`.                                                            |
-| `PROXY_SECRET`          | Yes      | Shared secret sent in `X-Proxy-Secret`. Required by every request.                               |
-| `TURNSTILE_SECRET_KEY`  | Yes      | Cloudflare Turnstile secret key.                                                                 |
-| `TURNSTILE_HOSTNAMES`   | Yes      | Space-separated hostnames accepted by Turnstile verification, for example `localhost 127.0.0.1`. |
-| `WORKSPACE_EMAIL`       | Yes      | Google Workspace mailbox that sends and receives contact mail.                                   |
-| `SERVICE_ACCOUNT_EMAIL` | Yes      | Service account authorized to impersonate `WORKSPACE_EMAIL`.                                     |
+| Variable                       | Required | Description                                                                                                |
+| ------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `PORT`                         | No       | HTTP listen port. Defaults to `8080`.                                                                      |
+| `PROXY_SECRET`                 | Yes      | Shared secret sent in `X-Proxy-Secret`. Required by every request.                                         |
+| `TURNSTILE_SECRET_KEY`         | Yes      | Cloudflare Turnstile secret key.                                                                           |
+| `TURNSTILE_HOSTNAMES`          | Yes      | Space-separated hostnames accepted by Turnstile verification, for example `localhost 127.0.0.1`.           |
+| `WORKSPACE_EMAIL`              | Yes      | Google Workspace mailbox that sends and receives contact mail.                                             |
+| `SERVICE_ACCOUNT_EMAIL`        | Yes      | Service account authorized to impersonate `WORKSPACE_EMAIL`.                                               |
+| `GOOGLE_SHEETS_SPREADSHEET_ID` | No       | Target Google Sheet ID (printed by `-init-sheet`). If unset or unreachable, email delivery still succeeds. |
+| `GOOGLE_SHEETS_TAB`            | No       | Worksheet tab name in the target spreadsheet. Defaults to `Submissions`.                                   |
 
 The service validates these values at startup and obtains a Gmail-send-scoped impersonation token. Startup fails if configuration or Google credentials are invalid.
 
@@ -44,6 +49,8 @@ export TURNSTILE_SECRET_KEY="<sample-turnstile-secret>"
 export TURNSTILE_HOSTNAMES="localhost 127.0.0.1"
 export WORKSPACE_EMAIL="contact@example.com"
 export SERVICE_ACCOUNT_EMAIL="website-backend@sample-project.iam.gserviceaccount.com"
+export GOOGLE_SHEETS_SPREADSHEET_ID="<google-sheet-id>"
+export GOOGLE_SHEETS_TAB="<google-sheet-tab-name>"
 ```
 
 Do not commit real credentials or use these examples as production secrets.
@@ -94,11 +101,15 @@ Common errors:
 
 ## Run locally
 
-Authenticate Google Application Default Credentials:
+Authenticate Google Application Default Credentials (required locally for keyless service-account impersonation via IAM Credentials API; on Cloud Run, the metadata server provides ADC automatically):
 
 ```bash
 gcloud auth application-default login
 ```
+
+_(If `gcloud` is not installed yet or you are on Ubuntu/WSL without auto-browser launch, see [\_NOTES/Google.md](\_NOTES/Google.md#step-5-test--verify-locally).)_
+
+### Option A: Run from terminal
 
 Set the environment variables shown above, then start the API:
 
@@ -107,6 +118,87 @@ go run .
 ```
 
 The server listens on `http://localhost:8080` by default.
+
+To build the executable into a local `bin/` directory and run it:
+
+```bash
+mkdir -p bin
+go build -o bin/contact-api .
+./bin/contact-api
+```
+
+The same executable can initialize the Google Sheet:
+
+```bash
+./bin/contact-api -init-sheet
+```
+
+To initialize the Google Sheet with header columns once (requires only `WORKSPACE_EMAIL` and `SERVICE_ACCOUNT_EMAIL`, plus `sheets.googleapis.com` and the `drive.file` DWD scope — see [google_sheets.md](google_sheets.md)):
+
+```bash
+go run . -init-sheet
+```
+
+Optional flags: `-sheet-title` (default `"Baseline Digital Contact Submissions"`) and `-sheet-tab` (default `"Submissions"`).
+
+### Option B: Run/debug in VS Code
+
+1. Install the [Go extension for VS Code](https://marketplace.visualstudio.com/items?itemName=golang.Go) and a compatible Delve debugger:
+
+   ```bash
+   go install github.com/go-delve/delve/cmd/dlv@latest
+   ```
+
+   Make sure the directory containing `dlv` (usually `$(go env GOPATH)/bin`) is on `PATH` when VS Code starts.
+
+2. Create `.vscode/launch.json` in the workspace and add the launch configurations below. Replace the example values with your local settings. The **Run Contact API** profile starts the server; **Init Google Sheet** runs the one-time `-init-sheet` command.
+
+   ```json
+   {
+     "version": "0.2.0",
+     "configurations": [
+       {
+         "name": "Run Contact API",
+         "type": "go",
+         "request": "launch",
+         "mode": "debug",
+         "program": "${workspaceFolder}",
+         "output": "${workspaceFolder}/bin/__debug_bin_api",
+         "env": {
+           "PORT": "8080",
+           "PROXY_SECRET": "local-test-secret",
+           "TURNSTILE_SECRET_KEY": "<your-local-turnstile-secret>",
+           "TURNSTILE_HOSTNAMES": "localhost 127.0.0.1",
+           "WORKSPACE_EMAIL": "you@example.com",
+           "SERVICE_ACCOUNT_EMAIL": "your-service-account@your-project.iam.gserviceaccount.com",
+           "GOOGLE_SHEETS_SPREADSHEET_ID": "<google-sheet-id>",
+           "GOOGLE_SHEETS_TAB": "<eg. Sheet1>"
+         }
+       },
+       {
+         "name": "Init Google Sheet",
+         "type": "go",
+         "request": "launch",
+         "mode": "debug",
+         "program": "${workspaceFolder}",
+         "output": "${workspaceFolder}/bin/__debug_bin_init_sheet",
+         "args": ["-init-sheet"],
+         "env": {
+           "WORKSPACE_EMAIL": "you@example.com",
+           "SERVICE_ACCOUNT_EMAIL": "your-service-account@your-project.iam.gserviceaccount.com"
+         }
+       }
+     ]
+   }
+   ```
+
+   `PROXY_SECRET` can be any local test value; send the same value in the `X-Proxy-Secret` header when testing requests. Use a local Turnstile secret and matching local widget configuration; see [\_NOTES/Cloudflare.md](_NOTES/Cloudflare.md). Google API calls also require local ADC (`gcloud auth application-default login`) and the Google/Workspace setup described in [\_NOTES/Google.md](_NOTES/Google.md).
+
+   To record submissions in Sheets while debugging, add `GOOGLE_SHEETS_SPREADSHEET_ID` (and optionally `GOOGLE_SHEETS_TAB`) to the **Run Contact API** profile's `env`. The sheet initialization profile needs the Sheets API and `drive.file` delegation scope; see [\_NOTES/Google_Sheets.md](_NOTES/Google_Sheets.md).
+
+3. Open **Run and Debug** in VS Code, choose a profile, and press **F5**. The API profile listens on `http://localhost:8080` by default. The `output` paths keep temporary Delve binaries under the gitignored `bin/` directory.
+
+`.vscode/` is gitignored because launch configurations may contain local credentials. Keep real secrets in your local file only; do not commit them.
 
 Test invalid request handling:
 
@@ -142,30 +234,24 @@ Run the unit tests:
 go test ./...
 ```
 
-Run the repository checks, including race-enabled tests, `go vet`, and vulnerability scanning:
+Run the repository checks, including tests, `go vet`, and vulnerability scanning:
 
 ```bash
 ./check.sh
 ```
 
-To run the checks and push in one step:
+To run `./check.sh` automatically on every `git push`, install a local Git `pre-push` hook (note that `.git/hooks/` is not tracked by Git, so this must be set up per clone):
 
 ```bash
-./check.sh && git push
-```
-
-To run the checks automatically before every push, install a local Git pre-push hook:
-
-```bash
-cat > .git/hooks/pre-push <<'EOF'
+cat <<'EOF' > .git/hooks/pre-push
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 ./check.sh
 EOF
 chmod +x .git/hooks/pre-push
 ```
 
-A rejected push means `check.sh` failed. Fix the reported issue and retry `git push`; the hook is bypassed only with `git push --no-verify`.
+If any check fails, `git push` is aborted (use `git push --no-verify` to bypass in an emergency).
 
 ## Cloud Run deployment
 
@@ -183,7 +269,7 @@ gcloud run deploy contact-api \
   --region us-central1 \
   --allow-unauthenticated \
   --max-instances 3 \
-  --set-env-vars="TURNSTILE_HOSTNAMES=example.com,WORKSPACE_EMAIL=contact@example.com,SERVICE_ACCOUNT_EMAIL=website-backend@sample-project.iam.gserviceaccount.com" \
+  --set-env-vars="TURNSTILE_HOSTNAMES=example.com,WORKSPACE_EMAIL=contact@example.com,SERVICE_ACCOUNT_EMAIL=website-backend@sample-project.iam.gserviceaccount.com,GOOGLE_SHEETS_SPREADSHEET_ID=<spreadsheet-id>" \
   --set-secrets="PROXY_SECRET=PROXY_SECRET:latest,TURNSTILE_SECRET_KEY=TURNSTILE_SECRET_KEY:latest"
 ```
 

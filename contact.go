@@ -109,6 +109,8 @@ func contactHandler(limiter *emailRateLimiter) http.HandlerFunc {
 
 		logger.Info("Email sent successfully")
 
+		recordContactToSheetBestEffort(r.Context(), req)
+
 		writeJSON(w, http.StatusOK, contactSuccessResponse{Sent: true})
 	}
 }
@@ -228,26 +230,35 @@ func verifyTurnstile(ctx context.Context, token string) error {
 
 }
 
-func buildContactEmail(workspaceEmail string, req ContactRequest) (string, error) {
+func sanitizeContactFields(req ContactRequest) (cleanName, cleanEmail, service string, err error) {
 	if err := validateContactRequest(req); err != nil {
-		return "", err
+		return "", "", "", err
 	}
 
+	parsedAddr, err := mail.ParseAddress(req.Email)
+	if err != nil || parsedAddr.Address == "" {
+		return "", "", "", fmt.Errorf("invalid email address")
+	}
+
+	cleanEmail = parsedAddr.Address
+	cleanName = strings.NewReplacer("\r", "", "\n", "").Replace(req.Name)
+	service = strings.NewReplacer("\r", "", "\n", " ").Replace(req.Service)
+	if strings.TrimSpace(service) == "" {
+		service = "General Inquiry"
+	}
+
+	return cleanName, cleanEmail, service, nil
+}
+
+func buildContactEmail(workspaceEmail string, req ContactRequest) (string, error) {
 	workspaceAddr, err := mail.ParseAddress(workspaceEmail)
 	if err != nil || workspaceAddr.Address == "" {
 		return "", fmt.Errorf("invalid workspace email address")
 	}
 
-	parsedAddr, err := mail.ParseAddress(req.Email)
-	if err != nil || parsedAddr.Address == "" {
-		return "", fmt.Errorf("invalid email address")
-	}
-
-	cleanEmail := parsedAddr.Address
-	cleanName := strings.NewReplacer("\r", "", "\n", "").Replace(req.Name)
-	service := strings.NewReplacer("\r", "", "\n", " ").Replace(req.Service)
-	if strings.TrimSpace(service) == "" {
-		service = "General Inquiry"
+	cleanName, cleanEmail, service, err := sanitizeContactFields(req)
+	if err != nil {
+		return "", err
 	}
 
 	// Remove UTF-8 chars if present, remain compliant with RFC 5322 and RFC 2047
@@ -265,12 +276,67 @@ func buildContactEmail(workspaceEmail string, req ContactRequest) (string, error
 	), nil
 }
 
+func buildSheetsFailureAlertEmail(workspaceEmail, spreadsheetID, tabName string, req ContactRequest, sheetErr error) (string, error) {
+	workspaceAddr, err := mail.ParseAddress(workspaceEmail)
+	if err != nil || workspaceAddr.Address == "" {
+		return "", fmt.Errorf("invalid workspace email address")
+	}
+
+	cleanName, cleanEmail, service, err := sanitizeContactFields(req)
+	if err != nil {
+		return "", err
+	}
+
+	subject := mime.QEncoding.Encode("utf-8", "[Contact API Alert] Failed to record submission to Google Sheets")
+
+	return fmt.Sprintf(
+		"From: Website Contact <%s>\r\n"+
+			"To: %s\r\n"+
+			"Subject: %s\r\n"+
+			"Content-Type: text/plain; charset=\"UTF-8\"\r\n\r\n"+
+			"A contact form submission email was sent, but recording the submission to Google Sheets failed.\n\n"+
+			"Spreadsheet ID: %s\n"+
+			"Tab: %s\n"+
+			"Error: %v\n\n"+
+			"Submission details (for manual entry):\n"+
+			"Timestamp (UTC): %s\n"+
+			"Name: %s\n"+
+			"Email: %s\n"+
+			"Service: %s\n\n"+
+			"Message:\n%s",
+		workspaceAddr.Address, workspaceAddr.Address, subject,
+		spreadsheetID, tabName, sheetErr,
+		time.Now().UTC().Format(time.RFC3339), cleanName, cleanEmail, service, req.Message,
+	), nil
+}
+
 func sendEmail(ctx context.Context, req ContactRequest) error {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 
 	workspaceEmail := os.Getenv("WORKSPACE_EMAIL") // e.g., "you@yourdomain.com"
+	rawMessage, err := buildContactEmail(workspaceEmail, req)
+	if err != nil {
+		return err
+	}
 
+	return sendGmailRawMessage(ctx, workspaceEmail, rawMessage)
+}
+
+func sendSheetsFailureAlert(ctx context.Context, spreadsheetID, tabName string, req ContactRequest, sheetErr error) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	workspaceEmail := os.Getenv("WORKSPACE_EMAIL")
+	rawMessage, err := buildSheetsFailureAlertEmail(workspaceEmail, spreadsheetID, tabName, req, sheetErr)
+	if err != nil {
+		return err
+	}
+
+	return sendGmailRawMessage(ctx, workspaceEmail, rawMessage)
+}
+
+func sendGmailRawMessage(ctx context.Context, workspaceEmail, rawMessage string) error {
 	// Keyless Domain-Wide Delegation via Google's IAM Credentials API
 	ts, err := impersonate.CredentialsTokenSource(ctx, impersonate.CredentialsConfig{
 		TargetPrincipal: os.Getenv("SERVICE_ACCOUNT_EMAIL"), // e.g., "website-backend@project-id.iam.gserviceaccount.com"
@@ -284,11 +350,6 @@ func sendEmail(ctx context.Context, req ContactRequest) error {
 	svc, err := gmail.NewService(ctx, option.WithHTTPClient(oauth2.NewClient(ctx, ts)))
 	if err != nil {
 		return fmt.Errorf("create gmail service: %w", err)
-	}
-
-	rawMessage, err := buildContactEmail(workspaceEmail, req)
-	if err != nil {
-		return err
 	}
 
 	msg := &gmail.Message{

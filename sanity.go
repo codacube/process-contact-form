@@ -65,6 +65,10 @@ func sanityCheck() error {
 		return fmt.Errorf("verify Google credentials and Gmail delegation: %w", err)
 	}
 
+	if strings.TrimSpace(os.Getenv("GOOGLE_SHEETS_SPREADSHEET_ID")) == "" {
+		logger.Warn("GOOGLE_SHEETS_SPREADSHEET_ID is not configured; contact submissions will not be recorded to Google Sheets")
+	}
+
 	return nil
 }
 

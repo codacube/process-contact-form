@@ -29,7 +29,7 @@ Instead of storing risky, long-lived service account JSON key files on disk, thi
 2. A **Google Workspace Account** with Super Administrator access to [admin.google.com](https://admin.google.com).
 3. Google Cloud CLI (`gcloud`) installed locally.
 
----
+Follow the Google [docs](https://docs.cloud.google.com/sdk/docs/install-sdk) to install Google Cloud CLI---
 
 ## Step 1: Enable Required Google Cloud APIs
 
@@ -39,11 +39,13 @@ Run the following command to enable the necessary APIs in your Google Cloud proj
 gcloud services enable \
   iamcredentials.googleapis.com \
   gmail.googleapis.com \
+  sheets.googleapis.com \
   run.googleapis.com
 ```
 
 - **`iamcredentials.googleapis.com`**: Allows keyless token minting via service account impersonation.
 - **`gmail.googleapis.com`**: Required to send emails through Gmail.
+- **`sheets.googleapis.com`**: Required for Google Sheets initialization/recording (see [google_sheets.md](google_sheets.md)).
 - **`run.googleapis.com`**: Required to deploy and run the container on Cloud Run.
 
 ---
@@ -128,8 +130,9 @@ Authorize the service account to access your Google Workspace mailbox:
    - **Client ID:** Paste the numeric `uniqueId` obtained in Step 2 (e.g. `112233445566778899000`).
    - **OAuth Scopes (comma-separated):**
      ```text
-     https://www.googleapis.com/auth/gmail.send
+     https://www.googleapis.com/auth/gmail.send,https://www.googleapis.com/auth/drive.file
      ```
+     *(If you only want Gmail delivery and not Google Sheets, omit `https://www.googleapis.com/auth/drive.file`. See [google_sheets.md](google_sheets.md) for why `drive.file` is used.)*
 6. Click **Authorize**.
 
 > [!NOTE]
@@ -144,6 +147,8 @@ Authorize the service account to access your Google Workspace mailbox:
    ```bash
    gcloud auth application-default login
    ```
+
+   *(If you are on WSL or a headless terminal where a browser cannot open automatically, add `--no-browser`. Note that `gcloud auth login` only signs in the CLI—the Go SDK requires **ADC** (`~/.config/gcloud/application_default_credentials.json`) locally so IAM Credentials API can verify your `roles/iam.serviceAccountTokenCreator` permission. On Cloud Run, the built-in metadata server supplies ADC automatically.)*
 
 2. Set the required environment variables:
 

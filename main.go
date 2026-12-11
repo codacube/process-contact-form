@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"flag"
 	"net/http"
 	"os"
 	"strings"
@@ -19,6 +21,19 @@ type ContactRequest struct {
 }
 
 func main() {
+	initSheetFlag := flag.Bool("init-sheet", false, "Create a Google Sheet with contact form headers and exit")
+	sheetTitle := flag.String("sheet-title", defaultSpreadsheetTitle, "Spreadsheet title used with -init-sheet")
+	sheetTab := flag.String("sheet-tab", defaultSheetTab, "Worksheet tab name used with -init-sheet")
+	flag.Parse()
+
+	if *initSheetFlag {
+		if err := initSheet(context.Background(), *sheetTitle, *sheetTab); err != nil {
+			logger.Error("Failed to initialize Google Sheet", "error", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	if err := sanityCheck(); err != nil {
 		logger.Error("Startup sanity check failed", "error", err)
 		os.Exit(1)
@@ -41,7 +56,7 @@ func main() {
 		Handler:           requireProxySecret(mux),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
+		WriteTimeout:      45 * time.Second,
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    1 << 20,
 	}

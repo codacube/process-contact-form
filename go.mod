@@ -1,6 +1,6 @@
-module baselinedigital-api
+module contactform-api
 
-go 1.27.1
+go 1.27.4
 
 require (
 	golang.org/x/oauth2 v0.38.0
@@ -33,3 +33,5 @@ require (
 	google.golang.org/grpc v1.85.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 )
+
+tool golang.org/x/vuln/cmd/govulncheck
