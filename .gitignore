@@ -26,6 +26,7 @@ __debug_bin*
 *.swp
 *.swo
 *~
+*.bak
 
 # Operating system files
 .DS_Store

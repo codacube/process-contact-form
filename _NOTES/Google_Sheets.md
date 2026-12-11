@@ -118,7 +118,7 @@ Run the initialization flag from the terminal:
 go run . -init-sheet
 ```
 
-Or run the **Init Google Sheet** launch configuration from VS Code's Run and Debug panel (using `.vscode/launch.json`, which writes any temporary debug binary into the gitignored `bin/` directory; make sure Delve is updated for Go 1.27+ via `go install github.com/go-delve/delve/cmd/dlv@latest`).
+Or run the **Init Google Sheet** launch configuration from VS Code's Run and Debug panel (using `.vscode/launch.json`, which writes any temporary debug binary into the gitignored `bin/` directory; use Go 1.27.5+ and keep Delve compatible with it via `go install github.com/go-delve/delve/cmd/dlv@latest`).
 
 You can also customize the spreadsheet title or worksheet tab name:
 
@@ -165,4 +165,4 @@ When `POST /contact` succeeds in sending the contact email via Gmail:
 - **`403 Permission 'iam.serviceAccounts.getAccessToken' denied`:** Your local `gcloud auth application-default login` account lacks `roles/iam.serviceAccountTokenCreator` on `SERVICE_ACCOUNT_EMAIL` (see [Google.md](Google.md#step-3-grant-iam-impersonation-permissions)).
 - **`403 Google Sheets API has not been used in project ... or it is disabled`:** Run `gcloud services enable sheets.googleapis.com`.
 - **`google: could not find default credentials`:** Local ADC is missing (run `gcloud auth application-default login` in the same environment where you run/debug Go; add `--no-browser` if on WSL/headless).
-- **`Delve is too old for version of Go`:** Update Delve for Go 1.27+ (`go install github.com/go-delve/delve/cmd/dlv@latest`) or run `go run . -init-sheet` directly in the terminal.
+- **`Delve is too old for version of Go`:** Update Delve for Go 1.27.5+ (`go install github.com/go-delve/delve/cmd/dlv@latest`) or run `go run . -init-sheet` directly in the terminal.

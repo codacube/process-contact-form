@@ -16,7 +16,7 @@ A Go HTTP service that receives website contact submissions, validates and verif
 
 ## Requirements
 
-- Go 1.27 or newer (if debugging in VS Code, use a Delve version compatible with Go 1.27+, e.g. `go install github.com/go-delve/delve/cmd/dlv@latest`)
+- Go 1.27.5 or newer (if debugging in VS Code, use a Delve version compatible with Go 1.27+, e.g. `go install github.com/go-delve/delve/cmd/dlv@latest`)
 - Google Cloud CLI (`gcloud`) for local Application Default Credentials (ADC)
 - A Google Cloud project
 - A Google Workspace mailbox
